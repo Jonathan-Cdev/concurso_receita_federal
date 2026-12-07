@@ -1,0 +1,18 @@
+# Segredos (NUNCA subir para o Git)
+.streamlit/secrets.toml
+
+# Ambiente virtual
+.venv/
+venv/
+
+# Bytecode Python
+__pycache__/
+*.py[cod]
+
+# Banco local antigo
+data/
+*.db
+
+# Anotações soltas (já houve credencial em arquivo .txt)
+*.txt
+!requirements.txt
