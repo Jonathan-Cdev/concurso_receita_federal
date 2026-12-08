@@ -276,11 +276,64 @@ META_QUESTOES_SEMANAL_PADRAO = 100
 MIN_QUESTOES_TOPICO = 10   # mínimo de questões para um tópico entrar no ranking
 
 # -----------------------------------------------------------------------------
-# CORES
+# IDENTIDADE VISUAL
+# Mistura inspirada em varejo/edtech brasileiros: azul-royal (Casas Bahia e
+# Estratégia), azul vivo (Magalu) e coral como acento. Verde, âmbar e vermelho
+# são reservados para SINALIZAR situação (bom / atenção / crítico).
+# Módulo I do edital em azuis/verdes/violeta; Módulo II em tons quentes.
 # -----------------------------------------------------------------------------
-_PALETA = ["#2E86AB", "#6C8EAD", "#A23B72", "#1F4E78", "#3B8EA5", "#7B6D8D",
-           "#F18F01", "#C73E1D", "#E3A857", "#2A9D8F", "#8AB17D", "#999999"]
-CORES_DISCIPLINAS = {d: _PALETA[i] for i, d in enumerate(LISTA_DISCIPLINAS)}
+TEMA = {
+    "primaria": "#0A3FD0",      # azul-royal: botões, destaques
+    "tinta": "#0B2A6F",         # azul-marinho: títulos e barras escuras
+    "azul": "#0086FF",          # azul vivo: séries secundárias
+    "azul_claro": "#9FC4FF",
+    "coral": "#F0524A",         # acento (abas, selos)
+    "verde": "#0E9F6E",
+    "ambar": "#F5A524",
+    "vermelho": "#E02D3C",
+    "cinza": "#8A97AD",
+    "fundo": "#F2F6FC",         # fundo da página
+    "faixa": "#EAF1FF",         # tinta clara de apoio
+    "borda": "#D6E0F0",
+    "grade": "#E6ECF6",
+    "texto": "#14213D",
+    "texto_suave": "#5A6A85",
+}
+
+CORES_DISCIPLINAS = {
+    "Língua Portuguesa": "#0B2A6F",
+    "Língua Inglesa": "#0A3FD0",
+    "Raciocínio Lógico-Matemático e Estatística": "#0086FF",
+    "Direito Constitucional": "#0E9F9F",
+    "Direito Administrativo": "#4CC3B5",
+    "Administração Geral e Pública e Finanças Públicas": "#9AD9CF",
+    "Fluência em Dados": "#7A5AF8",
+    "Contabilidade Geral": "#F0524A",
+    "Direito Tributário e Previdenciário": "#C2255C",
+    "Legislação Tributária": "#F5A524",
+    "Legislação Aduaneira": "#9C6B30",
+    "Simulado Geral": "#8A97AD",
+}
+
+# Nomes curtos para eixos de gráfico
+NOMES_CURTOS = {
+    "Língua Portuguesa": "Português",
+    "Língua Inglesa": "Inglês",
+    "Raciocínio Lógico-Matemático e Estatística": "RLM e Estatística",
+    "Direito Constitucional": "Constitucional",
+    "Direito Administrativo": "Administrativo",
+    "Administração Geral e Pública e Finanças Públicas": "Adm. Geral, Pública e Finanças",
+    "Fluência em Dados": "Fluência em Dados",
+    "Contabilidade Geral": "Contabilidade",
+    "Direito Tributário e Previdenciário": "Tributário e Previdenciário",
+    "Legislação Tributária": "Leg. Tributária",
+    "Legislação Aduaneira": "Leg. Aduaneira",
+    "Simulado Geral": "Simulados",
+}
+
+# Referência PESSOAL de aproveitamento para destacar pontos fracos nos gráficos.
+# NÃO é nota de corte: o critério de aprovação só existirá no edital.
+APROVEITAMENTO_REFERENCIA = 70
 
 # -----------------------------------------------------------------------------
 # METADADOS DO CONCURSO (somente fatos oficiais já publicados)

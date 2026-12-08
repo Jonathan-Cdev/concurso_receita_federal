@@ -4,18 +4,21 @@ CAMADA DE PERSISTÊNCIA (PostgreSQL / Supabase) - RECEITA FEDERAL
 =============================================================================
 Toda a comunicação com o banco acontece aqui. Nenhuma lógica de UI.
 
-Contratos (mantidos do projeto anterior):
+Contratos:
 - Funções públicas nunca levantam exceção: retornam None / False / [] / dict zerado
-- Logging via módulo logging
+- Quando algo falha, `ultimo_erro()` devolve UMA mensagem amigável (em português,
+  sem senha nem host) explicando a causa; a interface a mostra ao usuário
+- Detalhes técnicos vão para o log (módulo logging)
 - Conexão lida de st.secrets["DATABASE_URL"]
 
-Tabelas NOVAS (prefixo rfb_), para não misturar com os dados de Queimados:
+Tabelas (prefixo rfb_):
 - rfb_sessoes  : cada sessão de estudo (teoria, questões, revisão, simulado)
 - rfb_revisoes : revisões espaçadas (D+1, D+7, D+30) geradas após cada Teoria
 =============================================================================
 """
 
 import logging
+import threading
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
@@ -29,10 +32,65 @@ from config import TIPOS_ERRO, REVISAO_INTERVALOS
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
-DATABASE_URL = st.secrets["DATABASE_URL"]
-
 # Colunas de classificação de erro: err_conhecimento, err_interpretacao, ...
 COLUNAS_ERRO = [f"err_{k}" for k in TIPOS_ERRO]
+
+_estado = threading.local()   # cada execução do Streamlit tem a sua própria "última falha"
+
+
+class ConfiguracaoAusente(Exception):
+    """DATABASE_URL não está configurada nos Secrets."""
+
+
+def _ler_url() -> Optional[str]:
+    """Lê DATABASE_URL dos Secrets sem derrubar o app se estiver ausente."""
+    try:
+        return st.secrets["DATABASE_URL"]
+    except Exception:
+        return None
+
+
+# =============================================================================
+# TRATAMENTO DE ERROS
+# =============================================================================
+def _traduzir_erro(e: Exception) -> str:
+    """Converte uma exceção técnica em mensagem amigável (sem dados sensíveis)."""
+    texto = str(e).lower()
+    if isinstance(e, ConfiguracaoAusente):
+        return ("A variável DATABASE_URL não está configurada. Adicione-a em Secrets "
+                "(Streamlit Cloud) ou em .streamlit/secrets.toml (uso local).")
+    if isinstance(e, psycopg2.OperationalError):
+        if "password authentication failed" in texto or "authentication failed" in texto:
+            return "O banco recusou o usuário ou a senha. Confira a senha no DATABASE_URL."
+        if "could not translate host name" in texto or "name or service not known" in texto \
+                or "temporary failure in name resolution" in texto:
+            return ("O endereço do banco não foi encontrado. Confira o DATABASE_URL e use a "
+                    "string do Session pooler do Supabase.")
+        if "timeout" in texto or "timed out" in texto or "refused" in texto \
+                or "could not connect" in texto or "server closed the connection" in texto:
+            return ("Sem conexão com o banco. O projeto do Supabase pode estar pausado "
+                    "(acontece no plano gratuito após alguns dias sem uso) ou a internet está instável.")
+        if "ssl" in texto:
+            return "Falha na conexão segura (SSL) com o banco. Tente novamente em instantes."
+        return "Não foi possível conectar ao banco de dados. Tente novamente em instantes."
+    if isinstance(e, psycopg2.errors.UndefinedTable):
+        return "As tabelas do sistema ainda não existem no banco. Recarregue a página para criá-las."
+    if isinstance(e, (psycopg2.DataError, psycopg2.IntegrityError)):
+        return "O banco recusou os dados informados. Revise os valores e tente de novo."
+    return "Erro inesperado no banco de dados. Os detalhes técnicos foram gravados no log."
+
+
+def _falha(e: Exception, contexto: str) -> None:
+    """Registra o erro técnico no log e guarda a versão amigável."""
+    logger.error("%s: %s", contexto, e)
+    _estado.erro = _traduzir_erro(e)
+
+
+def ultimo_erro() -> Optional[str]:
+    """Mensagem amigável da última falha desta execução (e a limpa). None se não houve."""
+    erro = getattr(_estado, "erro", None)
+    _estado.erro = None
+    return erro
 
 
 # =============================================================================
@@ -40,8 +98,12 @@ COLUNAS_ERRO = [f"err_{k}" for k in TIPOS_ERRO]
 # =============================================================================
 @contextmanager
 def _conexao():
-    """Abre conexão, faz commit/rollback e SEMPRE fecha."""
-    conn = psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
+    """Abre conexão (timeout de 10 s), faz commit/rollback e SEMPRE fecha."""
+    _estado.erro = None
+    url = _ler_url()
+    if not url:
+        raise ConfiguracaoAusente()
+    conn = psycopg2.connect(url, cursor_factory=RealDictCursor, connect_timeout=10)
     try:
         yield conn
         conn.commit()
@@ -59,7 +121,7 @@ def _consultar(sql: str, params: tuple | list = ()) -> list[dict]:
             cur.execute(sql, params)
             return [dict(r) for r in cur.fetchall()]
     except Exception as e:
-        logger.error("Erro em consulta: %s", e)
+        _falha(e, "Erro em consulta")
         return []
 
 
@@ -70,7 +132,7 @@ def _executar(sql: str, params: tuple | list = ()) -> int:
             cur.execute(sql, params)
             return cur.rowcount
     except Exception as e:
-        logger.error("Erro em comando: %s", e)
+        _falha(e, "Erro em comando")
         return -1
 
 
@@ -85,8 +147,8 @@ def _com_percentual(linhas: list[dict], q: str = "questoes") -> list[dict]:
 # =============================================================================
 # CRIAÇÃO DAS TABELAS
 # =============================================================================
-def init_database() -> None:
-    """Cria tabelas e índices se não existirem. Idempotente."""
+def init_database() -> bool:
+    """Cria tabelas e índices se não existirem. Idempotente. True se deu certo."""
     colunas_erro_sql = ",\n".join(f"{c} INTEGER NOT NULL DEFAULT 0" for c in COLUNAS_ERRO)
     try:
         with _conexao() as conn, conn.cursor() as cur:
@@ -123,8 +185,10 @@ def init_database() -> None:
             cur.execute("CREATE INDEX IF NOT EXISTS idx_rfb_disc ON rfb_sessoes(disciplina)")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_rfb_rev ON rfb_revisoes(feita, data_prevista)")
         logger.info("Banco inicializado com sucesso.")
+        return True
     except Exception as e:
-        logger.error("Erro ao inicializar banco: %s", e)
+        _falha(e, "Erro ao inicializar banco")
+        return False
 
 
 # =============================================================================
@@ -146,7 +210,7 @@ def inserir_sessao(
     Insere uma sessão. `erros` é sempre calculado (questoes - acertos).
     `erros_tipo`: {"conhecimento": 2, "atencao": 1, ...} (soma <= erros).
     Se atividade == "Teoria", gera as revisões espaçadas (REVISAO_INTERVALOS).
-    Retorna o id inserido, ou None em caso de erro.
+    Retorna o id inserido, ou None em caso de erro (veja `ultimo_erro()`).
     """
     erros = max(int(questoes) - int(acertos), 0)
     et = erros_tipo or {}
@@ -175,7 +239,7 @@ def inserir_sessao(
         logger.info("Sessão inserida com id=%s", novo_id)
         return novo_id
     except Exception as e:
-        logger.error("Erro ao inserir sessão: %s", e)
+        _falha(e, "Erro ao inserir sessão")
         return None
 
 
@@ -244,7 +308,7 @@ def concluir_revisao(id_: int) -> bool:
 
 
 # =============================================================================
-# AGREGAÇÕES / ESTATÍSTICAS
+# AGREGAÇÕES / ESTATÍSTICAS (usadas por scripts e testes; o app calcula em pandas)
 # =============================================================================
 def obter_estatisticas_gerais() -> dict:
     """KPIs: total_horas, total_questoes, total_acertos, total_erros, percentual_acerto, dias_estudados."""
@@ -332,6 +396,5 @@ def obter_estatisticas_semanais(semanas: int = 12) -> list[dict]:
 
 
 if __name__ == "__main__":
-    init_database()
-    print("✅ Banco inicializado.")
-    print("📊 Estatísticas gerais:", obter_estatisticas_gerais())
+    ok = init_database()
+    print("✅ Banco inicializado." if ok else f"❌ Falha: {ultimo_erro()}")

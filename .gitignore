@@ -16,3 +16,6 @@ data/
 # Anotações soltas (já houve credencial em arquivo .txt)
 *.txt
 !requirements.txt
+
+# Testes
+.pytest_cache/
