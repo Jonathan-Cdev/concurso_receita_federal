@@ -14,6 +14,15 @@ Quando o edital sair, atualize PESOS_PROVA e CONCURSO_INFO.
 """
 
 # -----------------------------------------------------------------------------
+# VERSÃO DO CÓDIGO (fonte única; o README deve citar a mesma versão -
+# há um teste em tests/test_config.py que confere)
+# Esquema: MAIOR.MENOR.CORREÇÃO. MAIOR = mudança de arquitetura ou de banco;
+# MENOR = funcionalidade nova; CORREÇÃO = ajuste sem mudar o comportamento.
+# -----------------------------------------------------------------------------
+VERSAO = "3.0.0"
+DATA_VERSAO = "10/12/2026"
+
+# -----------------------------------------------------------------------------
 # DISCIPLINAS E ASSUNTOS (11 disciplinas do programa provisório + simulados)
 # Os assuntos agrupam os itens numerados do PDF oficial em unidades de estudo.
 # -----------------------------------------------------------------------------

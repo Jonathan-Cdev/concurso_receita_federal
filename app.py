@@ -33,7 +33,7 @@ from config import (
     DISCIPLINAS, LISTA_DISCIPLINAS, MODULOS, CORES_DISCIPLINAS, NOMES_CURTOS, TEMA,
     TIPOS_ATIVIDADE, TIPOS_ERRO, BANCAS, REVISAO_INTERVALOS, META_HORAS_SEMANAL_PADRAO,
     META_HORAS_POR_ATIVIDADE, META_QUESTOES_SEMANAL_PADRAO, MIN_QUESTOES_TOPICO,
-    APROVEITAMENTO_REFERENCIA, PESOS_PROVA, CONCURSO_INFO,
+    APROVEITAMENTO_REFERENCIA, PESOS_PROVA, CONCURSO_INFO, VERSAO, DATA_VERSAO,
 )
 
 logger = logging.getLogger(__name__)
@@ -902,4 +902,4 @@ with tab_sobre, ui.protegido("Sobre"):
     ui.secao("Método")
     st.markdown("Teoria, fixação, questões, correção (classificando a causa do erro), caderno de erros, "
                 "revisão espaçada e avaliação periódica por simulados.")
-    st.caption("Python, PostgreSQL (Supabase), Streamlit, Pandas e Plotly.")
+    st.caption(f"Versão {VERSAO} ({DATA_VERSAO}). Python, PostgreSQL (Supabase), Streamlit, Pandas e Plotly.")
